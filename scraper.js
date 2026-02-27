@@ -8,26 +8,40 @@ const { chromium } = require('playwright');
 
   for (const seed of seeds) {
     try {
-      await page.goto(`https://sanand0.github.io/tdsdata/scraped_data/${seed}.html`);
-      // Find all cells (td) in the tables
-      const cells = await page.locator('td').allInnerTexts();
+      const url = `https://sanand0.github.io/tdsdata/js_table/?seed=${seed}`;
+      console.log(`Navigating to: ${url}`);
       
-      cells.forEach(text => {
-        // Clean text (remove commas) and parse to number
-        const num = parseFloat(text.replace(/,/g, ''));
+      await page.goto(url, { waitUntil: 'networkidle' });
+      
+      // Wait for at least one table cell to appear (dynamic content check)
+      await page.waitForSelector('td', { timeout: 10000 });
+
+      // Extract all numbers from the table cells
+      const data = await page.evaluate(() => {
+        const cells = Array.from(document.querySelectorAll('td'));
+        return cells.map(td => td.innerText.trim());
+      });
+
+      let pageSum = 0;
+      data.forEach(text => {
+        // Remove everything except digits, decimal points, and minus signs
+        const cleaned = text.replace(/[^0-9.-]/g, '');
+        const num = parseFloat(cleaned);
         if (!isNaN(num)) {
+          pageSum += num;
           totalSum += num;
         }
       });
-      console.log(`Processed seed ${seed}`);
+      console.log(`Seed ${seed} sum: ${pageSum}`);
+      
     } catch (error) {
-      console.error(`Error on seed ${seed}:`, error);
+      console.error(`Error processing seed ${seed}: ${error.message}`);
     }
   }
 
-  console.log(`--------------------------------------------------`);
-  console.log(`TOTAL SUM: ${totalSum}`);
-  console.log(`--------------------------------------------------`);
-  
+  console.log(`\n==================================================`);
+  console.log(`FINAL TOTAL SUM: ${totalSum}`);
+  console.log(`==================================================\n`);
+
   await browser.close();
 })();
